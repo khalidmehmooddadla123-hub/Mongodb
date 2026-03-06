@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>📚 Books REST API</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          animation: {
+            "fade-in":  "fadeIn 0.4s ease",
+            "slide-up": "slideUp 0.35s ease",
+          },
+          keyframes: {
+            fadeIn:  { "0%": { opacity: "0" }, "100%": { opacity: "1" } },
+            slideUp: { "0%": { transform: "translateY(16px)", opacity: "0" }, "100%": { transform: "translateY(0)", opacity: "1" } },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 55%, #0f172a 100%);
+      min-height: 100vh;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    .glass  { background: rgba(255,255,255,0.06); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,0.1); }
+    .glass2 { background: rgba(0,0,0,0.25);       backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.07); }
+
+    .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; font-weight:600; border-radius:12px; padding:10px 18px; font-size:0.85rem; cursor:pointer; transition:all 0.2s; border:none; color:#fff; }
+    .btn:hover { transform:translateY(-2px); }
+    .btn:active { transform:translateY(0); }
+    .btn-indigo { background: linear-gradient(135deg,#6366f1,#8b5cf6); }
+    .btn-indigo:hover { background: linear-gradient(135deg,#4f46e5,#7c3aed); box-shadow:0 8px 24px rgba(99,102,241,0.4); }
+    .btn-green  { background: linear-gradient(135deg,#10b981,#059669); }
+    .btn-green:hover  { box-shadow:0 8px 24px rgba(16,185,129,0.4); }
+    .btn-yellow { background: linear-gradient(135deg,#f59e0b,#d97706); }
+    .btn-yellow:hover { box-shadow:0 8px 24px rgba(245,158,11,0.4); }
+    .btn-red    { background: linear-gradient(135deg,#ef4444,#dc2626); }
+    .btn-red:hover    { box-shadow:0 8px 24px rgba(239,68,68,0.4); }
+    .btn-gray   { background: rgba(255,255,255,0.1); }
+    .btn-gray:hover   { background: rgba(255,255,255,0.15); }
+
+    .inp { width:100%; padding:9px 12px; border-radius:10px; font-size:0.85rem; color:#e2e8f0; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.13); outline:none; transition:all 0.2s; }
+    .inp:focus { background:rgba(255,255,255,0.11); border-color:rgba(99,102,241,0.6); box-shadow:0 0 0 3px rgba(99,102,241,0.12); }
+    .inp::placeholder { color:rgba(148,163,184,0.5); }
+    select.inp option { background:#1e1b4b; color:#e2e8f0; }
+    label { display:block; font-size:0.75rem; color:#94a3b8; margin-bottom:4px; font-weight:500; }
+
+    .tab { flex:1; display:flex; align-items:center; justify-content:center; gap:5px; padding:8px 4px; border-radius:10px; font-size:0.75rem; font-weight:600; color:#64748b; cursor:pointer; transition:all 0.2s; border:none; background:transparent; }
+    .tab.active { background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; box-shadow:0 4px 14px rgba(99,102,241,0.35); }
+    .tab:not(.active):hover { color:#cbd5e1; background:rgba(255,255,255,0.06); }
+
+    .book-card { background:linear-gradient(145deg,rgba(255,255,255,0.07),rgba(255,255,255,0.02)); border:1px solid rgba(255,255,255,0.09); border-radius:16px; padding:16px; transition:all 0.3s; cursor:pointer; }
+    .book-card:hover { transform:translateY(-4px); border-color:rgba(99,102,241,0.45); box-shadow:0 16px 36px rgba(99,102,241,0.15); }
+
+    .badge { display:inline-block; font-size:0.65rem; font-weight:700; padding:2px 9px; border-radius:999px; letter-spacing:0.04em; }
+    .badge-get    { background:rgba(16,185,129,0.15);  color:#34d399; border:1px solid rgba(16,185,129,0.3); }
+    .badge-post   { background:rgba(59,130,246,0.15);  color:#60a5fa; border:1px solid rgba(59,130,246,0.3); }
+    .badge-put    { background:rgba(245,158,11,0.15);  color:#fbbf24; border:1px solid rgba(245,158,11,0.3); }
+    .badge-delete { background:rgba(239,68,68,0.15);   color:#f87171; border:1px solid rgba(239,68,68,0.3); }
+
+    .resp { background:#0d1117; border:1px solid rgba(99,102,241,0.25); border-radius:12px; padding:14px; font-family:'Fira Code','Cascadia Code',monospace; font-size:0.75rem; max-height:280px; overflow:auto; line-height:1.7; }
+    .resp .k { color:#79c0ff; }
+    .resp .s { color:#a5d6ff; }
+    .resp .n { color:#ffa657; }
+    .resp .b { color:#ff7b72; }
+
+    ::-webkit-scrollbar { width:5px; height:5px; }
+    ::-webkit-scrollbar-track { background:rgba(255,255,255,0.04); border-radius:4px; }
+    ::-webkit-scrollbar-thumb { background:rgba(99,102,241,0.5); border-radius:4px; }
+    ::-webkit-scrollbar-thumb:hover { background:rgba(99,102,241,0.75); }
+
+    #toast { position:fixed; top:20px; right:20px; z-index:9999; transition:all 0.3s; }
+    .panel { display:none; }
+    .panel.active { display:block; }
+
+    .g1 { background:rgba(139,92,246,0.18); color:#c4b5fd; border:1px solid rgba(139,92,246,0.3); }
+    .g2 { background:rgba(59,130,246,0.18);  color:#93c5fd; border:1px solid rgba(59,130,246,0.3); }
+    .g3 { background:rgba(239,68,68,0.18);   color:#fca5a5; border:1px solid rgba(239,68,68,0.3); }
+    .g4 { background:rgba(16,185,129,0.18);  color:#6ee7b7; border:1px solid rgba(16,185,129,0.3); }
+    .g5 { background:rgba(245,158,11,0.18);  color:#fcd34d; border:1px solid rgba(245,158,11,0.3); }
+    .g6 { background:rgba(6,182,212,0.18);   color:#67e8f9; border:1px solid rgba(6,182,212,0.3); }
+  </style>
+</head>
+<body class="text-slate-200">
+
+  <!-- ── TOAST ── -->
+  <div id="toast" class="hidden">
+    <div id="toast-inner" class="flex items-center gap-3 px-5 py-3 rounded-2xl text-sm font-semibold shadow-2xl glass">
+      <span id="toast-icon"></span>
+      <span id="toast-msg"></span>
+    </div>
+  </div>
+
+  <!-- ── HEADER ── -->
+  <header class="glass sticky top-0 z-50 border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-5 py-3.5 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 btn-indigo rounded-xl flex items-center justify-center shadow-lg">
+          <i data-lucide="book-open" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-white text-base leading-none">Books REST API</h1>
+          <p class="text-slate-500 text-xs mt-0.5">MongoDB + Express Dashboard</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <div class="glass2 flex items-center gap-2 px-3 py-1.5 rounded-lg">
+          <span id="dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+          <span id="status-txt" class="text-xs text-slate-400">Checking…</span>
+        </div>
+        <div class="glass2 hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-slate-400">
+          <i data-lucide="database" class="w-3 h-3"></i> MongoDB
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── MAIN ── -->
+  <main class="max-w-7xl mx-auto px-4 py-7">
+
+    <!-- Stats -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-7">
+      <div class="glass rounded-2xl p-4 text-center animate-fade-in">
+        <div id="s-total" class="text-3xl font-bold text-indigo-400">—</div>
+        <div class="text-xs text-slate-500 mt-1 flex items-center justify-center gap-1">
+          <i data-lucide="library" class="w-3 h-3"></i> Total Books
+        </div>
+      </div>
+      <div class="glass rounded-2xl p-4 text-center animate-fade-in">
+        <div id="s-genres" class="text-3xl font-bold text-emerald-400">—</div>
+        <div class="text-xs text-slate-500 mt-1 flex items-center justify-center gap-1">
+          <i data-lucide="tag" class="w-3 h-3"></i> Genres
+        </div>
+      </div>
+      <div class="glass rounded-2xl p-4 text-center animate-fade-in">
+        <div id="s-pages" class="text-3xl font-bold text-amber-400">—</div>
+        <div class="text-xs text-slate-500 mt-1 flex items-center justify-center gap-1">
+          <i data-lucide="file-text" class="w-3 h-3"></i> Avg Pages
+        </div>
+      </div>
+      <div class="glass rounded-2xl p-4 text-center animate-fade-in">
+        <div id="s-year" class="text-3xl font-bold text-purple-400">—</div>
+        <div class="text-xs text-slate-500 mt-1 flex items-center justify-center gap-1">
+          <i data-lucide="calendar" class="w-3 h-3"></i> Newest Year
+        </div>
+      </div>
+    </div>
+
+    <!-- Two-Column Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+
+      <!-- ── LEFT: API Tester ── -->
+      <div class="lg:col-span-2 space-y-5">
+
+        <!-- Tabs -->
+        <div class="glass rounded-2xl p-2 flex gap-1">
+          <button class="tab active" id="tab-all"    onclick="switchTab('all')">   <i data-lucide="list"    class="w-3 h-3"></i> All</button>
+          <button class="tab"        id="tab-find"   onclick="switchTab('find')">  <i data-lucide="search"  class="w-3 h-3"></i> Find</button>
+          <button class="tab"        id="tab-create" onclick="switchTab('create')"><i data-lucide="plus"    class="w-3 h-3"></i> Add</button>
+          <button class="tab"        id="tab-update" onclick="switchTab('update')"><i data-lucide="pencil"  class="w-3 h-3"></i> Edit</button>
+          <button class="tab"        id="tab-delete" onclick="switchTab('delete')"><i data-lucide="trash-2" class="w-3 h-3"></i> Del</button>
+        </div>
+
+        <!-- Panel: Get All -->
+        <div id="panel-all" class="panel active glass rounded-2xl p-5 space-y-4 animate-slide-up">
+          <div class="flex items-center gap-2">
+            <span class="badge badge-get">GET</span>
+            <code class="text-xs text-slate-300">/api/books</code>
+          </div>
+          <p class="text-xs text-slate-500">Fetch all books. Optionally filter and sort.</p>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label>Genre Filter</label>
+              <select id="f-genre" class="inp">
+                <option value="">— Any —</option>
+                <option>Fiction</option><option>Non-Fiction</option><option>Science</option>
+                <option>History</option><option>Fantasy</option><option>Mystery</option>
+                <option>Thriller</option><option>Romance</option><option>Biography</option>
+                <option>Technology</option><option>Self-Help</option><option>Horror</option>
+                <option>Adventure</option><option>Classic</option><option>Dystopian</option>
+              </select>
+            </div>
+            <div>
+              <label>Author Filter</label>
+              <input id="f-author" class="inp" type="text" placeholder="e.g. Orwell"/>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label>Sort By</label>
+              <select id="f-sort" class="inp">
+                <option value="">— None —</option>
+                <option value="title">Title A→Z</option>
+                <option value="year">Year</option>
+                <option value="pages">Pages</option>
+                <option value="price">Price</option>
+              </select>
+            </div>
+            <div>
+              <label>In Stock</label>
+              <select id="f-instock" class="inp">
+                <option value="">— Any —</option>
+                <option value="true">In Stock</option>
+                <option value="false">Out of Stock</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-indigo w-full" onclick="getAllBooks()">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i> Fetch All Books
+          </button>
+        </div>
+
+        <!-- Panel: Find by ID -->
+        <div id="panel-find" class="panel glass rounded-2xl p-5 space-y-4 animate-slide-up">
+          <div class="flex items-center gap-2">
+            <span class="badge badge-get">GET</span>
+            <code class="text-xs text-slate-300">/api/books/:id</code>
+          </div>
+          <p class="text-xs text-slate-500">Retrieve a single book by its MongoDB _id.</p>
+          <div>
+            <label>Book ID (MongoDB _id) <span class="text-red-400">*</span></label>
+            <input id="fi-id" class="inp" type="text" placeholder="e.g. 64abc123…"/>
+          </div>
+          <button class="btn btn-indigo w-full" onclick="getBook()">
+            <i data-lucide="search" class="w-4 h-4"></i> Find Book
+          </button>
+        </div>
+
+        <!-- Panel: Create -->
+        <div id="panel-create" class="panel glass rounded-2xl p-5 space-y-4 animate-slide-up">
+          <div class="flex items-center gap-2">
+            <span class="badge badge-post">POST</span>
+            <code class="text-xs text-slate-300">/api/books</code>
+          </div>
+          <p class="text-xs text-slate-500">Add a new book. All fields required.</p>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="col-span-2">
+              <label>Title <span class="text-red-400">*</span></label>
+              <input id="c-title" class="inp" type="text" placeholder="Book title (min 3 chars)"/>
+            </div>
+            <div class="col-span-2">
+              <label>Author <span class="text-red-400">*</span></label>
+              <input id="c-author" class="inp" type="text" placeholder="Author name"/>
+            </div>
+            <div>
+              <label>Year <span class="text-red-400">*</span></label>
+              <input id="c-year" class="inp" type="number" placeholder="2024" min="1000" max="2026"/>
+            </div>
+            <div>
+              <label>Pages <span class="text-red-400">*</span></label>
+              <input id="c-pages" class="inp" type="number" placeholder="300" min="1"/>
+            </div>
+            <div class="col-span-2">
+              <label>Genre <span class="text-red-400">*</span></label>
+              <select id="c-genre" class="inp">
+                <option value="">— Select genre —</option>
+                <option>Fiction</option><option>Non-Fiction</option><option>Science</option>
+                <option>History</option><option>Fantasy</option><option>Mystery</option>
+                <option>Thriller</option><option>Romance</option><option>Biography</option>
+                <option>Technology</option><option>Self-Help</option><option>Horror</option>
+                <option>Adventure</option><option>Classic</option><option>Dystopian</option>
+              </select>
+            </div>
+            <div>
+              <label>Price ($) <span class="text-red-400">*</span></label>
+              <input id="c-price" class="inp" type="number" placeholder="9.99" min="0" step="0.01"/>
+            </div>
+            <div>
+              <label>In Stock</label>
+              <select id="c-instock" class="inp">
+                <option value="true">Yes</option>
+                <option value="false">No</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-green w-full" onclick="createBook()">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i> Create Book
+          </button>
+        </div>
+
+        <!-- Panel: Update -->
+        <div id="panel-update" class="panel glass rounded-2xl p-5 space-y-4 animate-slide-up">
+          <div class="flex items-center gap-2">
+            <span class="badge badge-put">PUT</span>
+            <code class="text-xs text-slate-300">/api/books/:id</code>
+          </div>
+          <p class="text-xs text-slate-500">Update any field. Only fill what you want to change.</p>
+          <div>
+            <label>Book ID (MongoDB _id) <span class="text-red-400">*</span></label>
+            <input id="u-id" class="inp" type="text" placeholder="MongoDB _id"/>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="col-span-2">
+              <label>New Title</label>
+              <input id="u-title" class="inp" type="text" placeholder="Leave blank to keep"/>
+            </div>
+            <div class="col-span-2">
+              <label>New Author</label>
+              <input id="u-author" class="inp" type="text" placeholder="Leave blank to keep"/>
+            </div>
+            <div>
+              <label>New Year</label>
+              <input id="u-year" class="inp" type="number" placeholder="—" min="1000" max="2026"/>
+            </div>
+            <div>
+              <label>New Pages</label>
+              <input id="u-pages" class="inp" type="number" placeholder="—" min="1"/>
+            </div>
+            <div class="col-span-2">
+              <label>New Genre</label>
+              <select id="u-genre" class="inp">
+                <option value="">— Keep current —</option>
+                <option>Fiction</option><option>Non-Fiction</option><option>Science</option>
+                <option>History</option><option>Fantasy</option><option>Mystery</option>
+                <option>Thriller</option><option>Romance</option><option>Biography</option>
+                <option>Technology</option><option>Self-Help</option><option>Horror</option>
+                <option>Adventure</option><option>Classic</option><option>Dystopian</option>
+              </select>
+            </div>
+            <div>
+              <label>New Price ($)</label>
+              <input id="u-price" class="inp" type="number" placeholder="—" min="0" step="0.01"/>
+            </div>
+            <div>
+              <label>In Stock</label>
+              <select id="u-instock" class="inp">
+                <option value="">— Keep current —</option>
+                <option value="true">Yes</option>
+                <option value="false">No</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-yellow w-full" onclick="updateBook()">
+            <i data-lucide="save" class="w-4 h-4"></i> Update Book
+          </button>
+        </div>
+
+        <!-- Panel: Delete -->
+        <div id="panel-delete" class="panel glass rounded-2xl p-5 space-y-4 animate-slide-up">
+          <div class="flex items-center gap-2">
+            <span class="badge badge-delete">DELETE</span>
+            <code class="text-xs text-slate-300">/api/books/:id</code>
+          </div>
+          <p class="text-xs text-slate-500">Permanently remove a book by MongoDB _id.</p>
+          <div>
+            <label>Book ID (MongoDB _id) <span class="text-red-400">*</span></label>
+            <input id="d-id" class="inp" type="text" placeholder="MongoDB _id"/>
+          </div>
+          <div class="glass2 rounded-xl p-3 flex gap-2 items-start">
+            <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></i>
+            <p class="text-xs text-slate-400">
+              This is <span class="text-red-400 font-semibold">irreversible</span>.
+              The book will be permanently deleted from MongoDB.
+            </p>
+          </div>
+          <button class="btn btn-red w-full" onclick="deleteBook()">
+            <i data-lucide="trash-2" class="w-4 h-4"></i> Delete Book
+          </button>
+        </div>
+
+        <!-- Response Viewer -->
+        <div class="glass rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <i data-lucide="terminal" class="w-4 h-4 text-indigo-400"></i>
+              <span class="text-sm font-bold text-white">API Response</span>
+              <span id="res-badge" class="hidden badge"></span>
+            </div>
+            <button class="btn btn-gray text-xs py-1 px-3" onclick="clearResp()">
+              <i data-lucide="x" class="w-3 h-3"></i> Clear
+            </button>
+          </div>
+          <div id="resp" class="resp">
+            <span style="color:#4b5563;font-style:italic">// Response will appear here…</span>
+          </div>
+        </div>
+
+      </div><!-- end LEFT -->
+
+      <!-- ── RIGHT: Book Library ── -->
+      <div class="lg:col-span-3 space-y-5">
+
+        <!-- Library Panel -->
+        <div class="glass rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2">
+              <i data-lucide="library" class="w-5 h-5 text-indigo-400"></i>
+              <h2 class="font-bold text-white text-base">Book Library</h2>
+              <span id="count-badge" class="text-xs glass2 px-2 py-0.5 rounded-full text-slate-400">0 books</span>
+            </div>
+            <button class="btn btn-gray text-xs py-1.5 px-3" onclick="getAllBooks()">
+              <i data-lucide="refresh-cw" class="w-3 h-3"></i> Refresh
+            </button>
+          </div>
+
+          <!-- Live Search -->
+          <div class="relative mb-5">
+            <i data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="live-search" class="inp pl-9" type="text"
+                   placeholder="Search by title, author, or genre…" oninput="liveSearch()"/>
+          </div>
+
+          <!-- Grid -->
+          <div id="books-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div class="col-span-full text-center py-14">
+              <i data-lucide="book-dashed" class="w-14 h-14 text-slate-700 mx-auto mb-3"></i>
+              <p class="text-slate-500 text-sm">
+                Click <span class="text-indigo-400 font-semibold">Fetch All Books</span> to load the library
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Endpoint Reference -->
+        <div class="glass rounded-2xl p-5">
+          <div class="flex items-center gap-2 mb-4">
+            <i data-lucide="route" class="w-5 h-5 text-purple-400"></i>
+            <h2 class="font-bold text-white text-base">Endpoint Reference</h2>
+          </div>
+          <div class="space-y-2">
+            <div class="glass2 flex items-center gap-3 px-3 py-2.5 rounded-xl">
+              <span class="badge badge-get shrink-0">GET</span>
+              <code class="text-xs text-slate-300 flex-1">/api/books</code>
+              <span class="text-xs text-slate-500">Get all (filter/sort)</span>
+            </div>
+            <div class="glass2 flex items-center gap-3 px-3 py-2.5 rounded-xl">
+              <span class="badge badge-get shrink-0">GET</span>
+              <code class="text-xs text-slate-300 flex-1">/api/books/:id</code>
+              <span class="text-xs text-slate-500">Get by MongoDB _id</span>
+            </div>
+            <div class="glass2 flex items-center gap-3 px-3 py-2.5 rounded-xl">
+              <span class="badge badge-post shrink-0">POST</span>
+              <code class="text-xs text-slate-300 flex-1">/api/books</code>
+              <span class="text-xs text-slate-500">Create book</span>
+            </div>
+            <div class="glass2 flex items-center gap-3 px-3 py-2.5 rounded-xl">
+              <span class="badge badge-put shrink-0">PUT</span>
+              <code class="text-xs text-slate-300 flex-1">/api/books/:id</code>
+              <span class="text-xs text-slate-500">Update book</span>
+            </div>
+            <div class="glass2 flex items-center gap-3 px-3 py-2.5 rounded-xl">
+              <span class="badge badge-delete shrink-0">DELETE</span>
+              <code class="text-xs text-slate-300 flex-1">/api/books/:id</code>
+              <span class="text-xs text-slate-500">Delete book</span>
+            </div>
+            <div class="glass2 flex items-center gap-3 px-3 py-2.5 rounded-xl">
+              <span class="badge badge-get shrink-0">GET</span>
+              <code class="text-xs text-slate-300 flex-1">/api/books/genre/:genre</code>
+              <span class="text-xs text-slate-500">Books by genre</span>
+            </div>
+            <div class="glass2 flex items-center gap-3 px-3 py-2.5 rounded-xl">
+              <span class="badge badge-get shrink-0">GET</span>
+              <code class="text-xs text-slate-300 flex-1">/api/books/search?title=</code>
+              <span class="text-xs text-slate-500">Search by title</span>
+            </div>
+            <div class="glass2 flex items-center gap-3 px-3 py-2.5 rounded-xl">
+              <span class="badge badge-get shrink-0">GET</span>
+              <code class="text-xs text-slate-300 flex-1">/api/health</code>
+              <span class="text-xs text-slate-500">Health + DB status</span>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- end RIGHT -->
+    </div>
+  </main>
+
+  <!-- ── FOOTER ── -->
+  <footer class="glass border-t border-white/10 mt-10 py-5 text-center">
+    <p class="text-xs text-slate-600 flex items-center justify-center gap-2">
+      <i data-lucide="book-open" class="w-3.5 h-3.5 text-indigo-500"></i>
+      Books REST API — Express.js + MongoDB + Tailwind CSS
+      <i data-lucide="heart" class="w-3 h-3 text-rose-500"></i>
+    </p>
+  </footer>
+
+  <!-- ── SCRIPTS ── -->
+  <script>
+    const BASE = "/api/books";
+    let allBooks = [];
+
+    // ── Init ──────────────────────────────────────────────────────────────────
+    document.addEventListener("DOMContentLoaded", () => {
+      lucide.createIcons();
+      checkHealth();
+      getAllBooks();
+    });
+
+    // ── Toast ─────────────────────────────────────────────────────────────────
+    function toast(msg, type = "success") {
+      const el    = document.getElementById("toast");
+      const inner = document.getElementById("toast-inner");
+      const ico   = document.getElementById("toast-icon");
+      const txt   = document.getElementById("toast-msg");
+      const styles = {
+        success: ["border-emerald-500/40", "bg-emerald-950/80", "✅"],
+        error:   ["border-red-500/40",     "bg-red-950/80",     "❌"],
+        warn:    ["border-amber-500/40",   "bg-amber-950/80",   "⚠️"],
+        info:    ["border-indigo-500/40",  "bg-indigo-950/80",  "ℹ️"],
+      };
+      const [border, bg, icon] = styles[type] || styles.info;
+      inner.className = `flex items-center gap-3 px-5 py-3 rounded-2xl text-sm font-semibold shadow-2xl backdrop-blur-xl border ${border} ${bg} text-white`;
+      ico.textContent = icon;
+      txt.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 3500);
+    }
+
+    // ── Health check ──────────────────────────────────────────────────────────
+    async function checkHealth() {
+      const dot = document.getElementById("dot");
+      const txt = document.getElementById("status-txt");
+      try {
+        const r    = await fetch("/api/health");
+        const data = await r.json();
+        if (r.ok && data.db === "connected") {
+          dot.className   = "w-2 h-2 rounded-full bg-emerald-400 animate-pulse";
+          txt.textContent = "API + DB Online";
+          txt.className   = "text-xs text-emerald-400";
+        } else {
+          throw new Error("not connected");
+        }
+      } catch {
+        dot.className   = "w-2 h-2 rounded-full bg-red-400";
+        txt.textContent = "Offline";
+        txt.className   = "text-xs text-red-400";
+      }
+    }
+
+    // ── Tab switcher ──────────────────────────────────────────────────────────
+    const TABS = ["all", "find", "create", "update", "delete"];
+    function switchTab(name) {
+      TABS.forEach(t => {
+        document.getElementById(`tab-${t}`).classList.remove("active");
+        document.getElementById(`panel-${t}`).classList.remove("active");
+      });
+      document.getElementById(`tab-${name}`).classList.add("active");
+      document.getElementById(`panel-${name}`).classList.add("active");
+      lucide.createIcons();
+    }
+
+    // ── Response viewer ───────────────────────────────────────────────────────
+    function showResp(data, status) {
+      const box   = document.getElementById("resp");
+      const badge = document.getElementById("res-badge");
+      const json  = JSON.stringify(data, null, 2)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/("[\w]+")\s*:/g,        '<span class="k">$1</span>:')
+        .replace(/:\s*(".*?")/g,          ': <span class="s">$1</span>')
+        .replace(/:\s*(\d+\.?\d*)/g,      ': <span class="n">$1</span>')
+        .replace(/:\s*(true|false|null)/g, ': <span class="b">$1</span>');
+      box.innerHTML = json;
+      badge.classList.remove("hidden");
+      const ok = status >= 200 && status < 300;
+      badge.className   = `badge ${ok ? "badge-get" : "badge-delete"}`;
+      badge.textContent = status;
+    }
+
+    function clearResp() {
+      document.getElementById("resp").innerHTML =
+        '<span style="color:#4b5563;font-style:italic">// Response will appear here…</span>';
+      document.getElementById("res-badge").classList.add("hidden");
+    }
+
+    // ── Genre colour map ──────────────────────────────────────────────────────
+    const gMap = {
+      "Fiction":      "g1", "Non-Fiction": "g2", "Science":   "g3",
+      "History":      "g4", "Fantasy":     "g5", "Mystery":   "g6",
+      "Thriller":     "g1", "Romance":     "g2", "Biography": "g3",
+      "Technology":   "g4", "Self-Help":   "g5", "Horror":    "g3",
+      "Adventure":    "g5", "Classic":     "g1", "Dystopian": "g3",
+    };
+    function gClass(g) { return gMap[g] || "g1"; }
+
+    // ── Render book grid ──────────────────────────────────────────────────────
+    function renderGrid(books) {
+      const grid = document.getElementById("books-grid");
+      if (!books.length) {
+        grid.innerHTML = `
+          <div class="col-span-full text-center py-14">
+            <i data-lucide="book-x" class="w-14 h-14 text-slate-700 mx-auto mb-3"></i>
+            <p class="text-slate-500 text-sm">No books found</p>
+          </div>`;
+        lucide.createIcons();
+        return;
+      }
+
+      grid.innerHTML = books.map(b => `
+        <div class="book-card animate-slide-up" onclick="quickFill('${b._id}')">
+
+          <!-- Top row: icon + genre badge -->
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                 style="background:linear-gradient(135deg,rgba(99,102,241,0.3),rgba(139,92,246,0.3))">
+              <i data-lucide="book" class="w-4 h-4 text-indigo-300"></i>
+            </div>
+            <span class="badge ${gClass(b.genre)} shrink-0" style="font-size:0.6rem">${b.genre}</span>
+          </div>
+
+          <!-- Title -->
+          <h3 class="font-semibold text-white text-sm leading-snug mb-1 line-clamp-2">${b.title}</h3>
+
+          <!-- Author -->
+          <p class="text-xs text-slate-400 flex items-center gap-1 mb-2">
+            <i data-lucide="user" class="w-3 h-3 shrink-0"></i> ${b.author}
+          </p>
+
+          <!-- Price + stock badge -->
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-sm font-bold text-emerald-400">$${Number(b.price).toFixed(2)}</span>
+            <span class="text-xs px-2 py-0.5 rounded-full font-semibold
+              ${b.inStock
+                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                : 'bg-red-500/15 text-red-400 border border-red-500/30'}">
+              ${b.inStock ? '✓ In Stock' : '✗ Out of Stock'}
+            </span>
+          </div>
+
+          <!-- Bottom row: year, pages, ID -->
+          <div class="flex items-center justify-between border-t border-white/5 pt-2">
+            <div class="flex gap-3 text-xs text-slate-500">
+              <span class="flex items-center gap-1">
+                <i data-lucide="calendar" class="w-3 h-3"></i>${b.year}
+              </span>
+              <span class="flex items-center gap-1">
+                <i data-lucide="file-text" class="w-3 h-3"></i>${b.pages}p
+              </span>
+            </div>
+            <span class="text-xs font-mono font-bold text-indigo-400 glass2 px-2 py-0.5 rounded-full">
+              #${String(b._id).slice(-5)}
+            </span>
+          </div>
+
+        </div>`).join("");
+
+      lucide.createIcons();
+    }
+
+    // ── Stats bar ─────────────────────────────────────────────────────────────
+    function updateStats(books) {
+      document.getElementById("s-total").textContent  = books.length;
+      document.getElementById("s-genres").textContent = [...new Set(books.map(b => b.genre))].length;
+      document.getElementById("s-pages").textContent  = books.length
+        ? Math.round(books.reduce((s, b) => s + b.pages, 0) / books.length)
+        : 0;
+      document.getElementById("s-year").textContent   = books.length
+        ? Math.max(...books.map(b => b.year))
+        : "—";
+      document.getElementById("count-badge").textContent = `${books.length} book${books.length !== 1 ? "s" : ""}`;
+    }
+
+    // ── Quick-fill IDs when user clicks a card ────────────────────────────────
+    function quickFill(id) {
+      document.getElementById("fi-id").value = id;
+      document.getElementById("u-id").value  = id;
+      document.getElementById("d-id").value  = id;
+      toast(`Book ID pre-filled in Find / Edit / Delete panels`, "info");
+    }
+
+    // ── Live search (client-side filter of cached allBooks) ───────────────────
+    function liveSearch() {
+      const q = document.getElementById("live-search").value.toLowerCase().trim();
+      if (!q) { renderGrid(allBooks); return; }
+      renderGrid(allBooks.filter(b =>
+        b.title.toLowerCase().includes(q)  ||
+        b.author.toLowerCase().includes(q) ||
+        b.genre.toLowerCase().includes(q)
+      ));
+    }
+
+   
+    // GET /api/books
+    async function getAllBooks() {
+      const genre   = document.getElementById("f-genre").value;
+      const author  = document.getElementById("f-author").value.trim();
+      const sort    = document.getElementById("f-sort").value;
+      const inStock = document.getElementById("f-instock").value;
+
+      const params = new URLSearchParams();
+      if (genre)   params.append("genre",   genre);
+      if (author)  params.append("author",  author);
+      if (sort)    params.append("sort",    sort);
+      if (inStock) params.append("inStock", inStock);
+
+      const url = BASE + (params.toString() ? "?" + params : "");
+      try {
+        const res  = await fetch(url);
+        const data = await res.json();
+        showResp(data, res.status);
+        if (data.success) {
+          allBooks = data.data;
+          renderGrid(allBooks);
+          updateStats(allBooks);
+          toast(`Loaded ${data.count} book${data.count !== 1 ? "s" : ""}`, "success");
+        } else {
+          toast(data.message || "Failed to fetch books", "error");
+        }
+      } catch (e) {
+        showResp({ error: e.message }, 500);
+        toast("Cannot reach server", "error");
+      }
+    }
+
+    // GET /api/books/:id
+    async function getBook() {
+      const id = document.getElementById("fi-id").value.trim();
+      if (!id) return toast("Enter a MongoDB _id", "warn");
+      try {
+        const res  = await fetch(`${BASE}/${id}`);
+        const data = await res.json();
+        showResp(data, res.status);
+        if (data.success) {
+          toast(`Found: "${data.data.title}"`, "success");
+        } else {
+          toast(data.message || "Book not found", "error");
+        }
+      } catch (e) {
+        showResp({ error: e.message }, 500);
+        toast("Request failed", "error");
+      }
+    }
+
+    // POST /api/books
+    async function createBook() {
+      const title   = document.getElementById("c-title").value.trim();
+      const author  = document.getElementById("c-author").value.trim();
+      const year    = document.getElementById("c-year").value.trim();
+      const pages   = document.getElementById("c-pages").value.trim();
+      const genre   = document.getElementById("c-genre").value;
+      const price   = document.getElementById("c-price").value.trim();
+      const inStock = document.getElementById("c-instock").value;
+
+      if (!title || !author || !year || !pages || !genre || !price) {
+        return toast("All fields are required", "warn");
+      }
+
+      const body = { title, author, year, pages, genre, price, inStock: inStock === "true" };
+
+      try {
+        const res  = await fetch(BASE, {
+          method:  "POST",
+          headers: { "Content-Type": "application/json" },
+          body:    JSON.stringify(body),
+        });
+        const data = await res.json();
+        showResp(data, res.status);
+        if (data.success) {
+          toast(`"${data.data.title}" created successfully!`, "success");
+          ["c-title","c-author","c-year","c-pages","c-price"].forEach(
+            id => (document.getElementById(id).value = "")
+          );
+          document.getElementById("c-genre").value   = "";
+          document.getElementById("c-instock").value = "true";
+          getAllBooks();
+        } else {
+          const msg = data.errors ? data.errors.join(" | ") : (data.message || "Creation failed");
+          toast(msg, "error");
+        }
+      } catch (e) {
+        showResp({ error: e.message }, 500);
+        toast("Request failed", "error");
+      }
+    }
+
+    // PUT /api/books/:id
+    async function updateBook() {
+      const id = document.getElementById("u-id").value.trim();
+      if (!id) return toast("Enter a MongoDB _id", "warn");
+
+      const body = {};
+      const title   = document.getElementById("u-title").value.trim();
+      const author  = document.getElementById("u-author").value.trim();
+      const year    = document.getElementById("u-year").value.trim();
+      const pages   = document.getElementById("u-pages").value.trim();
+      const genre   = document.getElementById("u-genre").value;
+      const price   = document.getElementById("u-price").value.trim();
+      const inStock = document.getElementById("u-instock").value;
+
+      if (title)   body.title   = title;
+      if (author)  body.author  = author;
+      if (year)    body.year    = year;
+      if (pages)   body.pages   = pages;
+      if (genre)   body.genre   = genre;
+      if (price)   body.price   = price;
+      if (inStock) body.inStock = inStock === "true";
+
+      if (!Object.keys(body).length) {
+        return toast("Fill at least one field to update", "warn");
+      }
+
+      try {
+        const res  = await fetch(`${BASE}/${id}`, {
+          method:  "PUT",
+          headers: { "Content-Type": "application/json" },
+          body:    JSON.stringify(body),
+        });
+        const data = await res.json();
+        showResp(data, res.status);
+        if (data.success) {
+          toast(`Book updated successfully!`, "success");
+          ["u-title","u-author","u-year","u-pages","u-price"].forEach(
+            id => (document.getElementById(id).value = "")
+          );
+          document.getElementById("u-genre").value   = "";
+          document.getElementById("u-instock").value = "";
+          getAllBooks();
+        } else {
+          const msg = data.errors ? data.errors.join(" | ") : (data.message || "Update failed");
+          toast(msg, "error");
+        }
+      } catch (e) {
+        showResp({ error: e.message }, 500);
+        toast("Request failed", "error");
+      }
+    }
+
+    // DELETE /api/books/:id
+    async function deleteBook() {
+      const id = document.getElementById("d-id").value.trim();
+      if (!id) return toast("Enter a MongoDB _id", "warn");
+      try {
+        const res  = await fetch(`${BASE}/${id}`, { method: "DELETE" });
+        const data = await res.json();
+        showResp(data, res.status);
+        if (data.success) {
+          toast(`"${data.data.title}" deleted successfully`, "success");
+          document.getElementById("d-id").value = "";
+          getAllBooks();
+        } else {
+          toast(data.message || "Delete failed", "error");
+        }
+      } catch (e) {
+        showResp({ error: e.message }, 500);
+        toast("Request failed", "error");
+      }
+    }
+  </script>
+</body>
+</html>
